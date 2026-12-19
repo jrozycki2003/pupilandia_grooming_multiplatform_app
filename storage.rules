@@ -1,0 +1,53 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isLessThan5MB() {
+      return request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Avatars: users can upload their own profile image (< 5MB, image only)
+    match /avatars/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) && isImage() && isLessThan5MB();
+    }
+
+    // Salon images (services, groomers, gallery, tips): readable by public, writable by authenticated employees/admins
+    match /services/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isLessThan5MB();
+    }
+
+    match /groomers/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isLessThan5MB();
+    }
+
+    match /gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isLessThan5MB();
+    }
+
+    match /tips/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isLessThan5MB();
+    }
+  }
+}

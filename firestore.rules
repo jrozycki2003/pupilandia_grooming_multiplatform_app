@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/Admin/$(request.auth.token.email));
+    }
+
+    function isEmployee() {
+      return isAuthenticated() && (
+        isAdmin() || exists(/databases/$(database)/documents/Employee/$(request.auth.token.email))
+      );
+    }
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Users collection: users can read/write their own profile
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isEmployee();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isAdmin']);
+      allow delete: if isAdmin();
+    }
+
+    // Bookings collection: users can access their own bookings, employees/admins can access all
+    match /Booking/{bookingId} {
+      allow read: if isAuthenticated() && (
+        resource.data.Email == request.auth.token.email || isEmployee()
+      );
+      allow create: if isAuthenticated() &&
+        request.resource.data.Email == request.auth.token.email;
+      allow update, delete: if isAuthenticated() && (
+        resource.data.Email == request.auth.token.email || isEmployee()
+      );
+    }
+
+    // Admin & Employee role mappings: read-only by authenticated, write only by admin
+    match /Admin/{adminId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Role assignment via Firebase console/admin SDK only
+    }
+
+    match /Employee/{employeeId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Public content: services, groomers, tips, announcements, gallery
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /groomers/{groomerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /tips/{tipId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /galleryBeforeAfter/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Reviews & feedback
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+  }
+}

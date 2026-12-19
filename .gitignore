@@ -51,7 +51,7 @@ secrets.properties
 **/secrets.properties
 android/key.properties
 android/app/google-services.json
-firebase.json
 **/local.properties
+pdf_texts/
 # API Keys file - contains real keys
 lib/api_keys.dart
